@@ -70,6 +70,8 @@ button.primary{background:var(--accent)}
 button:focus-visible{outline:3px solid var(--snow);outline-offset:3px}
 
 #start{padding-top:calc(env(safe-area-inset-top,0px) + 12vh)}
+#install{font-size:.95rem;padding:.8rem 1.2rem;margin-top:.6rem;background:transparent;color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+#install:active{box-shadow:inset 0 0 0 2px var(--accent)}
 /* Gioco a schermo intero */
 #game{position:fixed;inset:0;z-index:1;max-width:none;width:100%;height:100%;margin:0;padding-block:max(.5rem,env(safe-area-inset-top,0px)) max(1rem,env(safe-area-inset-bottom,0px));padding-inline:0;justify-content:flex-start;gap:.4rem}
 .hud,.pad{box-sizing:border-box;width:100%;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -151,6 +153,8 @@ button.ctl.mute svg{width:1.4rem;height:1.4rem}
     <p>Corri, salta, schiaccia i nemici e arriva al traguardo. Se cadi o ti colpiscono ricominci dall'ultimo punto salvato. In fondo ti aspetta una sorpresa.</p>
     <div class="label">Chi sta giocando?</div>
     <div class="who" id="who"></div>
+    <button id="install" hidden>Installa il gioco</button>
+    <p id="installed" role="status" hidden>Fatto! Tra poco trovi l'icona del pacco regalo sul telefono.</p>
   </section>
 
   <section id="game" class="screen" hidden>
@@ -805,6 +809,15 @@ function confetti() {
     if (t - t0 < 3400) requestAnimationFrame(tick); else x.clearRect(0, 0, innerWidth, innerHeight);
   })(t0);
 }
+/* Installazione come app: il pulsante compare solo se il browser lo permette */
+var installEvt = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; $('install').hidden = false; });
+$('install').onclick = function () {
+  if (!installEvt) return;
+  var ev = installEvt; installEvt = null; $('install').hidden = true;
+  ev.prompt();
+};
+window.addEventListener('appinstalled', function () { installEvt = null; $('install').hidden = true; $('installed').hidden = false; });
 if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
 </script>
 </body>
