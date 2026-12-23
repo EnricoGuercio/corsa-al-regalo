@@ -1,5 +1,5 @@
-var CACHE = 'regalo-notte-rossa-v1';
-var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+var CACHE = 'regalo-notte-rossa-v2';
+var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'bungee.woff2', 'nunito-600.woff2', 'nunito-800.woff2'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
@@ -8,6 +8,8 @@ self.addEventListener('activate', function (e) {
 });
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
+  var here = new URL('./', self.location).pathname, path = new URL(e.request.url).pathname;
+  if (path.indexOf(here) === 0 && path.slice(here.length).indexOf('/') >= 0) return; // le pagine nelle sottocartelle hanno il loro service worker
   if (e.request.mode === 'navigate') { // pagina: prima la rete, cosi' gli aggiornamenti arrivano subito; offline usa la copia salvata
     e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) return caches.match('index.html').then(function (h) { return h || r; });

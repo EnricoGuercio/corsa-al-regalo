@@ -19,9 +19,10 @@ img{max-width:100%}
 </style>
 <meta name="robots" content="noindex,nofollow">
 <title>Corsa al regalo</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800&display=swap">
 <style>
+@font-face{font-family:'Bungee';font-weight:400;font-display:swap;src:url(bungee.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:600;font-display:swap;src:url(nunito-600.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:800;font-display:swap;src:url(nunito-800.woff2) format('woff2')}
 /* Layout: il gioco occupa tutto lo schermo (vista che si adatta alla forma del telefono, tasti sotto o sopra la scena in orizzontale); la schermata finale e' natalizia: verde abete, rosso e oro */
 :root{
   --bg1:#0d1b3a;
@@ -78,7 +79,7 @@ button:focus-visible{outline:3px solid var(--snow);outline-offset:3px}
 #game{position:fixed;inset:0;z-index:1;max-width:none;width:100%;height:100%;margin:0;padding-block:max(.5rem,env(safe-area-inset-top,0px)) max(1rem,env(safe-area-inset-bottom,0px));padding-inline:0;justify-content:flex-start;gap:.4rem}
 .hud,.pad{box-sizing:border-box;width:100%;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .hud{display:flex;justify-content:space-between;align-items:center;font-family:var(--font-display);font-size:1.1rem}
-.hud .coins{color:var(--accent)}
+.hud .coins{color:var(--accent);white-space:nowrap}
 #back{display:flex;align-items:center;gap:.5rem;background:none;color:inherit;box-shadow:none;border-radius:10px;padding:.5rem .7rem .5rem 0;font-size:1.1rem;touch-action:none;pointer-events:auto}
 #back svg{width:1.1rem;height:1.1rem;fill:var(--accent)}
 #back:active{transform:none;opacity:.7}
@@ -106,6 +107,7 @@ button.ctl.jump.down{background:var(--snow);box-shadow:0 2px 0 rgba(0,0,0,.35)}
   .pad button{pointer-events:auto}
   button.ctl{width:4.2rem;height:4.2rem;opacity:.85}
   button.ctl.jump{width:5.6rem}
+  .dir button.ctl{opacity:.5}
 }
 
 button.ctl.mute{width:3rem;height:3rem;border-radius:50%;flex:none}
@@ -151,7 +153,7 @@ button.ctl.mute svg{width:1.4rem;height:1.4rem}
 .ticket{box-sizing:border-box}
 button.ctl{flex:none}
 @media (max-width:374px){
-  .pad{gap:.5rem}.dir{gap:.5rem}
+  .pad{gap:.5rem}.dir{gap:.5rem}.hud,#back{font-size:.92rem}
   button.ctl{width:4.2rem}button.ctl.jump{width:5.6rem}button.ctl.mute{width:2.6rem;height:2.6rem}
 }
 @media (orientation:landscape) and (max-height:560px){
@@ -278,7 +280,7 @@ function buildWorld(key) {
 }
 function respawn(w, first) {
   var p = w.p;
-  p.x = w.cp * T + 4; p.y = 7 * T; p.vx = 0; p.vy = 0; p.onGround = false; p.invul = 1.0;
+  p.x = w.cp * T + 4; p.y = GT * T - p.h; p.vx = 0; p.vy = 0; p.onGround = false; p.invul = 1.0;
   w.crumbs.forEach(function (k) { setCrumb(w, k, 5); k.t = 0; k.gone = 0; });
   if (!first) w.deaths++;
 }
@@ -293,14 +295,7 @@ function solid(w, c, r) {
 function collides(w, x, y, ww, hh) {
   var c0 = Math.floor(x / T), c1 = Math.floor((x + ww - 0.001) / T);
   var r0 = Math.floor(y / T), r1 = Math.floor((y + hh - 0.001) / T);
-  for (var r = r0; r <= r1; r++) for (var c = c0; c <= c1; c++) if (solid(w, c, r) && !(r >= 0 && r < ROWS && c >= 0 && c < w.cols && soft(w.tiles[r * w.cols + c]))) return true;
-  return false;
-}
-/* Le piattaforme sospese si attraversano dal basso e reggono solo chi ci cade sopra */
-function landsOn(w, x, ww, y0, y1) {
-  var r = Math.floor((y1 - 0.001) / T);
-  if (r < 0 || r >= ROWS || y0 > r * T + 0.01) return false;
-  for (var c = Math.floor(x / T), c1 = Math.floor((x + ww - 0.001) / T); c <= c1; c++) if (c >= 0 && c < w.cols && soft(w.tiles[r * w.cols + c])) return true;
+  for (var r = r0; r <= r1; r++) for (var c = c0; c <= c1; c++) if (solid(w, c, r)) return true;
   return false;
 }
 function step(w, inp, dt) {
@@ -323,20 +318,22 @@ function step(w, inp, dt) {
     else p.x = (Math.floor(p.x / T) + 1) * T;
     p.vx = 0;
   }
-  var feet = p.y + p.h;
   p.y += p.vy * dt; p.onGround = false;
+  // se in salita si sfiora solo lo spigolo, si scivola di lato invece di sbattere
+  if (p.vy < 0 && collides(w, p.x, p.y, p.w, p.h)) for (var q0 = 1; q0 <= 6; q0++) {
+    if (!collides(w, p.x + q0, p.y, p.w, p.h)) { p.x += q0; break; }
+    if (!collides(w, p.x - q0, p.y, p.w, p.h)) { p.x -= q0; break; }
+  }
   if (collides(w, p.x, p.y, p.w, p.h)) {
     if (p.vy > 0) { p.y = Math.floor((p.y + p.h - 0.001) / T) * T - p.h; p.onGround = true; }
     else p.y = (Math.floor(p.y / T) + 1) * T;
     p.vy = 0;
-  } else if (p.vy > 0 && landsOn(w, p.x, p.w, feet, p.y + p.h)) {
-    p.y = Math.floor((p.y + p.h - 0.001) / T) * T - p.h; p.onGround = true; p.vy = 0;
   }
   if (p.y > ROWS * T + 50) { respawn(w); return; }
 
   // piattaforme che crollano poco dopo averci messo piede, e poi tornano
   w.crumbs.forEach(function (k) {
-    if (k.gone > 0) { k.gone -= dt; if (k.gone <= 0) { setCrumb(w, k, 5); k.t = 0; } return; }
+    if (k.gone > 0) { k.gone -= dt; if (k.gone <= 0 && p.x < (k.c + k.n) * T + 2 && p.x + p.w > k.c * T - 2 && p.y < (k.r + 1) * T + 2 && p.y + p.h > k.r * T - 2) k.gone = 0.05; if (k.gone <= 0) { setCrumb(w, k, 5); k.t = 0; } return; }
     if (k.t === 0 && p.onGround && Math.abs(p.y + p.h - k.r * T) < 1 && p.x + p.w > k.c * T && p.x < (k.c + k.n) * T) k.t = 0.0001;
     if (k.t > 0) { k.t += dt; if (k.t > 0.7) { setCrumb(w, k, 0); k.gone = 2; } }
   });
@@ -356,7 +353,7 @@ function step(w, inp, dt) {
     var rb = Math.floor((e.y + e.h / 2) / T), rd = Math.floor((e.y + e.h + 2) / T);
     if (solid(w, c, rb) || !solid(w, c, rd) || spikeAt(w, c)) { e.dir = -e.dir; e.x += e.dir * es * dt * 2; }
     }
-    if (p.x < e.x + e.w && p.x + p.w > e.x && p.y < e.y + e.h && p.y + p.h > e.y) {
+    if (p.x < e.x + e.w - 2 && p.x + p.w > e.x + 2 && p.y < e.y + e.h - 2 && p.y + p.h > e.y) {
       if (p.vy > 0 && (p.y + p.h) - e.y < 15) { e.dead = true; e.t = 0.35; p.vy = -360; p.onGround = false; }
       else if (p.invul <= 0) { respawn(w); return; }
     }
@@ -406,7 +403,7 @@ function choose(p) {
 function goStart() {
   running = false; cancelAnimationFrame(raf); clearTimeout(boxT);
   world = null; keys.l = keys.r = keys.j = false; inp.jpress = false;
-  snowOn = false; $('snow').hidden = true; $('lights').hidden = true;
+  snowOn = false; cancelAnimationFrame(snowRaf); cancelAnimationFrame(confRaf); $('confetti').width = 1; $('snow').hidden = true; $('lights').hidden = true;
   track = null; document.body.className = PLAYERS[0].key;
   show('start'); $('start').scrollTop = 0;
 }
@@ -552,7 +549,7 @@ function drawTiles(cx) {
     var x = Math.round(c * T - cx), y = r * T, top = !solid(world, c, r - 1) || r === 0;
     if (crumb) {
       var sh = 0; world.crumbs.forEach(function (k) { if (k.t > 0 && k.r === r && c >= k.c && c < k.c + k.n) sh = Math.round(Math.sin(world.time * 70 + c) * 2); });
-      R(x + 1 + sh, y, T - 2, 11, ale ? '#6d5560' : '#7a6248'); R(x + 1 + sh, y, T - 2, 3, ale ? '#c9a5b0' : '#e0b98a');
+      R(x + 1 + sh, y, T - 2, T - 1, ale ? '#6d5560' : '#7a6248'); R(x + 1 + sh, y + 12, T - 2, 1, '#1c0f17'); R(x + 5 + sh, y + 14, 2, 6, '#1c0f17'); R(x + 13 + sh, y + 13, 2, 5, '#1c0f17'); R(x + 1 + sh, y, T - 2, 3, ale ? '#c9a5b0' : '#e0b98a');
       R(x + 7 + sh, y + 3, 2, 5, '#1c0f17'); R(x + 9 + sh, y + 6, 2, 5, '#1c0f17'); R(x + 17 + sh, y + 3, 2, 4, '#1c0f17');
       continue;
     }
@@ -784,10 +781,10 @@ function toggleMute() {
   Array.prototype.forEach.call(document.querySelectorAll('.mute'), function (b) { b.classList.toggle('off', muted); });
 }
 Array.prototype.forEach.call(document.querySelectorAll('.mute'), function (b) { b.addEventListener('click', toggleMute); });
-document.addEventListener('visibilitychange', function () { if (!AC) return; if (document.hidden) AC.suspend(); else AC.resume(); });
+document.addEventListener('visibilitychange', function () { if (document.hidden) keys.l = keys.r = keys.j = false; if (!AC) return; if (document.hidden) AC.suspend(); else AC.resume(); });
 
 /* Schermata finale di Natale */
-var snowOn = false, flakes = [];
+var snowRaf = 0, confRaf = 0, snowOn = false, flakes = [];
 function buildLights() {
   var el = $('lights'); if (el.childNodes.length) return;
   var N = 16, cols = ['#ff4d4d', '#ffd24d', '#4dd0ff', '#6dff8a'];
@@ -809,7 +806,7 @@ function snowLoop() {
     if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
     x.beginPath(); x.arc(f.x, f.y, f.r, 0, 7); x.fill();
   });
-  requestAnimationFrame(snowLoop);
+  snowRaf = requestAnimationFrame(snowLoop);
 }
 function startSnow() {
   var c = $('snow'), d = window.devicePixelRatio || 1;
@@ -851,7 +848,7 @@ function confetti() {
   (function tick(t) {
     x.clearRect(0, 0, innerWidth, innerHeight);
     ps.forEach(function (p) { p.vy += .35; p.x += p.vx; p.y += p.vy; p.vx *= .99; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); });
-    if (t - t0 < 3400) requestAnimationFrame(tick); else x.clearRect(0, 0, innerWidth, innerHeight);
+    if (t - t0 < 3400) confRaf = requestAnimationFrame(tick); else x.clearRect(0, 0, innerWidth, innerHeight);
   })(t0);
 }
 /* Installazione come app: il pulsante compare solo se il browser lo permette */
